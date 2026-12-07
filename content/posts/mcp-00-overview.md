@@ -142,7 +142,7 @@ sequenceDiagram
     H->>S: server/discover（可选）
     S-->>H: 支持的版本、能力
     H->>S: tools/list
-    S-->>H: [get_forecast 的名字、描述、inputSchema]
+    S-->>H: 工具列表（这里只有 get_forecast 一个工具）
     U->>H: 北京明天天气怎么样？
     H->>M: 用户消息 + 可用工具列表
     M-->>H: 我要调用 get_forecast(city="北京")
@@ -157,6 +157,42 @@ sequenceDiagram
 
 1. **大模型并不直接和 MCP server 通信**。模型只是"说"它想调用哪个工具，真正发请求的是 Host 里的 Client。所以 Host 可以在中间加一道"用户确认"。
 2. **工具的描述和 `inputSchema` 是给模型看的**。模型能不能用对工具，很大程度上取决于 server 作者把描述写得好不好。
+
+   `tools/list` 返回的是一个**工具列表**，server 有几个工具，列表里就有几项。每一项是一个工具的**定义**，最主要的三个字段是：`name`（工具名，调用时用它指定工具）、`description`（自然语言说明，告诉模型这个工具做什么、什么时候该用）、`inputSchema`（一个 JSON Schema，规定调用时 `arguments` 应该长什么样）。这三样是在**调用之前**就拿到的“说明书”，不是调用 `get_forecast` 的结果；调用的结果见下面的 `tools/call`。天气 server 对 `tools/list` 的响应大致如下：
+
+   ```json
+   {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "result": {
+       "resultType": "complete",
+       "tools": [
+         {
+           "name": "get_forecast",
+           "description": "查询某个城市未来几天的天气预报。用户问到天气、气温、是否下雨时使用。",
+           "inputSchema": {
+             "type": "object",
+             "properties": {
+               "city": {
+                 "type": "string",
+                 "description": "城市名，如 北京、上海"
+               },
+               "days": {
+                 "type": "integer",
+                 "description": "预报天数，默认 1（只看明天）",
+                 "minimum": 1,
+                 "maximum": 7
+               }
+             },
+             "required": ["city"]
+           }
+         }
+       ]
+     }
+   }
+   ```
+
+   这个 `inputSchema` 说的是：参数是一个对象，`city` 是必填的字符串，`days` 是可选的 1 到 7 之间的整数。Host 把它连同描述一起交给模型，模型就知道该生成 `{"city": "北京"}` 这样的参数；如果模型生成了 `{"days": 30}`（缺 `city`、`days` 超范围），Client 或 server 可以按 schema 直接判定参数不合法。
 3. 在线上，`tools/call` 就是一个普通的 JSON-RPC 请求。下面是它的真实样子（2026-07-28 版）：
 
 ```json
@@ -204,7 +240,7 @@ MCP 的版本号是日期，表示"最后一次做不兼容修改的日期"。�
 
 旧版本里最核心的流程是"先 `initialize` 握手、协商版本和能力，然后在一个会话里收发消息"。2026-07-28 版把这一套整个拿掉了。如果你看到的资料里有 `initialize`、`Mcp-Session-Id`、`notifications/initialized`，那就是旧版。
 
-为什么要改成无状态？简单说是为了**好部署**。有会话的协议要求同一个客户端的请求总是落到同一台服务器（粘性会话），或者在多台服务器之间共享会话状态，这在负载均衡、Serverless、多地域部署时都很麻烦。去掉会话之后，任何一台服务器都能独立处理任何一个请求，远程 MCP server 就能像普通的无状态 HTTP API 一样水平扩展。这一点贯穿了新版规范的几乎所有改动，后面几篇会反复看到。
+为什么要改成无状态？简单说是为了**好部署**。有会话的协议要求同一个客户端的请求总是落到同一台服务器（粘性会话，sticky session，也叫 session affinity），或者在多台服务器之间共享会话状态，这在负载均衡、Serverless、多地域部署时都很麻烦。去掉会话之后，任何一台服务器都能独立处理任何一个请求，远程 MCP server 就能像普通的无状态 HTTP API 一样水平扩展。这一点贯穿了新版规范的几乎所有改动，后面几篇会反复看到。
 
 ## 小结
 
