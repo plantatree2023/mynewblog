@@ -81,8 +81,8 @@ sequenceDiagram
 
     Note over C,S: ① 请求-响应
     C->>S: request
-    S-->>C: notifications/progress（可选）
-    S-->>C: response
+    S-->>C: notifications/progress（可选，零到多条通知）
+    S-->>C: response（有且只有一条）
 
     Note over C,S: ② 多轮请求（MRTR）
     C->>S: request (id: 1)
@@ -98,9 +98,11 @@ sequenceDiagram
 
 所有核心功能都由这三种模式组合而成。
 
+注意①里 server 到 client 有两个箭头，但它们不是同一种消息，server 并不会回复两次。每个请求**有且只有一个响应**，就是最后那条 `response`，它的 `id` 和请求相同。前面的 `notifications/progress` 是**通知**：没有 `id`，不需要回复，只是在长操作的中途报告进度。它是可选的，server 可以发零条、一条或多条，而且只有客户端在请求里带了 `progressToken` 才会发。日志通知 `notifications/message` 也是这一类，下文会举例。
+
 ## resultType：结果的类型
 
-新版要求**每个结果都带 `resultType` 字段**：
+新版要求**每个成功的结果都带 `resultType` 字段**。这里的“结果”指 JSON-RPC 响应里的 `result` 对象；出错的响应里是 `error` 对象，没有 `result`，也就没有 `resultType`。取值有：
 
 - `"complete"`：正常完成，`result` 里就是最终内容。
 - `"input_required"`：还没完成，需要客户端补充输入（MRTR）。
@@ -146,9 +148,9 @@ sequenceDiagram
 | 键 | 是否必填 | 含义 |
 | - | - | - |
 | `io.modelcontextprotocol/protocolVersion` | 必填 | 本次请求使用的协议版本，如 `"2026-07-28"` |
-| `io.modelcontextprotocol/clientCapabilities` | 必填 | 和本次请求相关的客户端能力 |
+| `io.modelcontextprotocol/clientCapabilities` | 必填 | 处理本次请求时可能用到的客户端能力，比如是否支持征询（`{"elicitation": {"form": {}}}`）、支持哪些扩展（`{"extensions": {"io.modelcontextprotocol/tasks": {}}}`）。什么都不支持就写 `{}`。详见下文“能力声明” |
 | `io.modelcontextprotocol/clientInfo` | 建议 | 客户端名字和版本 |
-| `io.modelcontextprotocol/logLevel` | 可选 | 希望服务端为本请求输出的最低日志级别（已废弃的 Logging 功能使用） |
+| `io.modelcontextprotocol/logLevel` | 可选 | 希望服务端为本请求输出的最低日志级别，如 `"warning"`。不带这个字段，服务端就**不能**为这个请求发日志通知（Logging 功能已废弃，但还能用） |
 
 缺少必填字段的请求被视为格式错误，服务端必须返回 `-32602`（Invalid params），HTTP 上状态码是 400。
 
@@ -167,12 +169,37 @@ sequenceDiagram
     "_meta": {
       "io.modelcontextprotocol/protocolVersion": "2026-07-28",
       "io.modelcontextprotocol/clientInfo": { "name": "ExampleClient", "version": "1.0.0" },
-      "io.modelcontextprotocol/clientCapabilities": {},
+      "io.modelcontextprotocol/clientCapabilities": {
+        "elicitation": { "form": {} }
+      },
+      "io.modelcontextprotocol/logLevel": "warning",
       "traceparent": "00-0af7651916cd43dd8448eb211c80319c-00f067aa0ba902b7-01"
     }
   }
 }
 ```
+
+逐个看 `_meta` 里的字段：
+
+- `protocolVersion`：这个请求按 2026-07-28 版的规则来处理。
+- `clientInfo`：客户端自报家门，只用于显示和日志。
+- `clientCapabilities`：这次客户端声明支持**表单模式的征询**。所以如果 `get_weather` 处理时需要问用户（比如有好几个叫 New York 的地方要用户选），server 可以返回 `input_required` 让客户端弹表单。如果这里写的是 `{}`，server 就知道这次不能问用户。
+- `logLevel`：客户端想看 `warning` 及以上级别的日志。日志级别沿用 syslog（RFC 5424）的八级，从低到高是 `debug`、`info`、`notice`、`warning`、`error`、`critical`、`alert`、`emergency`。设成 `warning` 后，server 可以在返回最终结果**之前**，在这个请求的响应流上发这样的日志通知：
+
+  ```json
+  {
+    "jsonrpc": "2.0",
+    "method": "notifications/message",
+    "params": {
+      "level": "warning",
+      "logger": "weather-api",
+      "data": "上游天气 API 超时，返回的是 10 分钟前的缓存数据"
+    }
+  }
+  ```
+
+  而 `info`、`debug` 级别的日志就不会发。
+- `traceparent`：OpenTelemetry 的链路追踪上下文，下一节讲。
 
 {{< admonition warning "clientInfo / serverInfo 不可信" >}}
 `clientInfo` 和 `serverInfo` 都是对方自己报的，协议不做任何验证。规范明确说它们只用于显示、日志和调试，**不应**据此改变行为，更不能用于安全决策。
@@ -183,7 +210,7 @@ sequenceDiagram
 `_meta` 是请求、响应、通知里都可以带的一个"元数据口袋"。它的键名有一套规则：
 
 - 格式是 `前缀/名字`，前缀可选。
-- 前缀是用点分隔的标签，建议用反向域名，比如 `com.example/`。
+- 前缀是用点分隔的标签，建议用反向域名，比如 `com.example/`。这样做是为了避免撞名：域名是全球唯一的，各家用自己拥有的域名做前缀，不同组织定义的键就不会冲突（和 Java 包名 `com.google.xxx` 是同一个思路）。
 - **第二个标签是 `modelcontextprotocol` 或 `mcp` 的前缀保留给 MCP 官方**。所以 `io.modelcontextprotocol/`、`dev.mcp/` 都是保留的，但 `com.example.mcp/` 不是（第二个标签是 `example`）。
 
 除了上面那几个 `io.modelcontextprotocol/*` 键，规范还保留了：
@@ -196,13 +223,38 @@ sequenceDiagram
 
 MCP 用"能力"来表达双方支持哪些可选功能。
 
-**客户端能力**放在每个请求的 `_meta.io.modelcontextprotocol/clientCapabilities` 里。例如支持表单和 URL 两种征询模式：
+**客户端能力**放在每个请求的 `_meta` 里，键是 `io.modelcontextprotocol/clientCapabilities`。它的值是一个对象，每个键代表客户端支持的一项可选功能。2026-07-28 版定义了这些：
+
+| 能力 | 含义 |
+| - | - |
+| `elicitation` | 支持征询：server 可以通过客户端向用户要输入。子字段 `form` 表示支持表单模式（客户端弹一个表单），`url` 表示支持 URL 模式（让用户打开一个网页完成操作，比如 OAuth 登录、付款）。只写 `{}` 等于只支持表单模式 |
+| `extensions` | 支持哪些扩展，键是扩展名，值是这个扩展的设置 |
+| `sampling` | 支持 server 借用客户端的大模型（已废弃） |
+| `roots` | 支持告诉 server 工作区目录（已废弃） |
+| `experimental` | 非标准的实验性能力 |
+
+一个完整的例子：客户端在一次 `tools/call` 里声明，它支持表单和 URL 两种征询模式，还支持 Tasks 扩展。
 
 ```json
 {
-  "elicitation": { "form": {}, "url": {} }
+  "jsonrpc": "2.0",
+  "id": 7,
+  "method": "tools/call",
+  "params": {
+    "name": "deploy_service",
+    "arguments": { "service": "web", "env": "production" },
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {
+        "elicitation": { "form": {}, "url": {} },
+        "extensions": { "io.modelcontextprotocol/tasks": {} }
+      }
+    }
+  }
 }
 ```
+
+server 读到这些能力，就知道处理这次部署时：可以弹表单让用户确认“真的要部署到生产环境吗”，必要时可以让用户打开一个网页去登录授权；如果部署很慢，还可以把它转成一个 Task 异步执行，不必让客户端一直等着。反过来，如果客户端发的是 `"clientCapabilities": {}`，server 就既不能问用户，也不能转成 Task。
 
 **服务端能力**在 `server/discover` 的响应里返回。例如：
 
@@ -260,7 +312,7 @@ MCP 用"能力"来表达双方支持哪些可选功能。
 }
 ```
 
-返回的内容：
+这个结果在规范里的类型名叫 **`DiscoverResult`**。返回的内容：
 
 - `supportedVersions`：服务端支持的协议版本列表。
 - `capabilities`：服务端能力。
@@ -268,6 +320,8 @@ MCP 用"能力"来表达双方支持哪些可选功能。
 - `ttlMs`、`cacheScope`：缓存提示（[（三）服务端原语]({{< relref "mcp-03-server-primitives" >}})讲缓存）。
 
 注意，调用 `server/discover` 是**可选的**。客户端完全可以直接发 `tools/list`，如果版本不对再处理错误。它主要用于两个场景：一是想一次拿到服务端的身份和能力用来展示；二是在 stdio 上探测对方是新版还是旧版（见下文）。
+
+所以实际中常见的顺序是：Host 连上一个 server 时先发一次 `server/discover`，把版本、能力和 `instructions` 缓存起来，然后再发 `tools/list` 等请求。但这只是惯例，不是协议要求，跳过 discover 直接发 `tools/list` 也完全合法。唯一的例外是 stdio 上要兼容旧式 server 的客户端，规范建议（SHOULD）先发 discover 做探测。
 
 ## 版本协商
 
@@ -315,7 +369,7 @@ sequenceDiagram
 
 新旧怎么互相识别？取决于传输：
 
-- **stdio**：客户端先发一个 `server/discover` 探测。返回 `DiscoverResult` 说明对方是新式；返回 `UnsupportedProtocolVersionError` 等可识别的新式错误，说明是新式但版本不匹配，应该换版本重试，**不要**退回 `initialize`；返回其他错误或超时，说明是旧式，退回 `initialize` 握手。
+- **stdio**：客户端先发一个 `server/discover` 探测。返回正常的 `DiscoverResult`（就是上文 server/discover 一节里那个带 `supportedVersions` 的结果）说明对方是新式；返回 `UnsupportedProtocolVersionError` 等可识别的新式错误，说明是新式但版本不匹配，应该换版本重试，**不要**退回 `initialize`；返回其他错误或超时，说明是旧式，退回 `initialize` 握手。
 - **Streamable HTTP**：直接发一个新式请求。如果返回 400，先看响应体：是可识别的新式 JSON-RPC 错误就说明对方是新式；否则退回 `initialize`。
 
 规范给了一张完整的兼容矩阵，结论很好记：**新式客户端连旧式服务端会失败，旧式客户端连新式服务端也会失败，只要有一方是双代实现就能通。** 所以过渡期里，SDK 和主流客户端大多是双代实现。
@@ -357,7 +411,7 @@ JSON-RPC 把 `-32000` 到 `-32099` 留给实现自定义。MCP 2026-07-28 版把
 
 MCP 大量使用 JSON Schema，比如工具的 `inputSchema`、`outputSchema`，以及征询的 `requestedSchema`。规则是：
 
-- 没有 `$schema` 字段时，默认按 **JSON Schema 2020-12** 解释。
+- 没有 `$schema` 字段时，默认按 **JSON Schema 2020-12** 解释。这里的 2020-12 是 **JSON Schema 规范自己的版本号**（2020 年 12 月发布的那一版），和 MCP 的版本无关。JSON Schema 的版本也用日期或草案编号命名，更早常见的还有 draft-07（2018 年）。
 - 可以用 `$schema` 显式指定其他方言（比如 draft-07），实现至少要支持 2020-12。
 - 安全要求：实现**不能**自动解析指向网络地址的 `$ref`（防 SSRF）；对 `anyOf`、`oneOf` 等组合关键字应该设置深度或数量上限，防止恶意 schema 拖垮校验器。
 
