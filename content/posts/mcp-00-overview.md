@@ -5,7 +5,7 @@ date: 2026-12-07T07:00:00+08:00
 lastmod: 2026-12-07T07:00:00+08:00
 draft: false
 author: "种树者"
-description: "MCP 系列的第一篇：MCP 要解决什么问题、核心概念地图、一次完整调用的全过程，以及整个系列的阅读路线"
+description: "MCP 系列的开篇：MCP 要解决什么问题、核心概念地图、一次完整调用的全过程，以及整个系列的阅读路线"
 images: []
 
 tags: ["MCP", "AI", "Agent"]
@@ -14,7 +14,7 @@ categories: ["AI"]
 lightgallery: true
 ---
 
-这是「MCP 协议系统学习」系列的第一篇。这一篇不追求细节，而是先把 MCP 的全貌画出来：它要解决什么问题、有哪些角色、能传递什么东西、一次调用在线上到底长什么样。后面的每一篇再分别深入一个部分。
+这是「MCP 协议系统学习」系列的开篇（编号为零）。这一篇不追求细节，而是先把 MCP 的全貌画出来：它要解决什么问题、有哪些角色、能传递什么东西、一次调用在线上到底长什么样。后面的每一篇再分别深入一个部分。
 
 <!--more-->
 
@@ -35,7 +35,7 @@ lightgallery: true
 | [（六）扩展机制]({{< relref "mcp-06-extensions" >}}) | Extensions 框架，Tasks、MCP Apps、Skills、Events 等官方扩展 |
 | [（七）动手实践]({{< relref "mcp-07-hands-on" >}}) | 用 Python SDK 写一个 server，用 Inspector 调试，接入 Claude Code |
 
-如果你只想快速上手，可以读完本篇直接跳到第七篇；如果想真正理解协议，建议按顺序读。
+如果你只想快速上手，可以读完本篇直接跳到[（七）动手实践]({{< relref "mcp-07-hands-on" >}})；如果想真正理解协议，建议按顺序读。
 
 ## MCP 要解决什么问题
 
@@ -102,7 +102,7 @@ graph TB
   - **stdio**：Host 把 server 作为子进程启动，通过标准输入输出逐行交换 JSON。适合本地 server。
   - **Streamable HTTP**：每条消息是一个 HTTP POST，响应可以是一个 JSON，也可以是一个 SSE 流。适合远程 server。
 
-同一套数据层消息，在两种传输上语义完全一样。第一篇讲数据层，第二篇讲传输层。
+同一套数据层消息，在两种传输上语义完全一样。[（一）架构与基础协议]({{< relref "mcp-01-architecture" >}})讲数据层，[（二）传输层]({{< relref "mcp-02-transports" >}})讲传输层。
 
 ## Server 能提供什么：三大原语
 
@@ -114,7 +114,7 @@ MCP server 通过三种"原语"（primitive）向 Host 提供能力。区分它�
 | **Resources（资源）** | 应用 | 用 URI 标识的数据，供应用挑选放进上下文 | 文件内容、数据库表结构 |
 | **Prompts（提示模板）** | 用户 | 预先写好的提示词模板，用户主动选择 | 斜杠命令，如 `/code_review` |
 
-实际上 Tools 是用得最多的。很多人说"给 Claude 装一个 MCP"，指的基本就是给它加一组工具。第三篇会详细讲这三种原语。
+实际上 Tools 是用得最多的。很多人说"给 Claude 装一个 MCP"，指的基本就是给它加一组工具。[（三）服务端原语]({{< relref "mcp-03-server-primitives" >}})会详细讲这三种原语。
 
 ## Client 能提供什么
 
@@ -122,7 +122,7 @@ MCP server 通过三种"原语"（primitive）向 Host 提供能力。区分它�
 
 - **Elicitation（征询）**：server 在处理请求时，请 client 向用户要一些信息，比如"确定要删除吗？"或者"请选择部署环境"。
 
-旧版规范里还有 **Sampling**（server 借用 client 的大模型生成文本）和 **Roots**（client 告诉 server 哪些目录是工作区），在 2026-07-28 版中都被标为**废弃**，第四篇会讲为什么。
+旧版规范里还有 **Sampling**（server 借用 client 的大模型生成文本）和 **Roots**（client 告诉 server 哪些目录是工作区），在 2026-07-28 版中都被标为**废弃**，[（四）交互模式]({{< relref "mcp-04-interaction-patterns" >}})会讲为什么。
 
 ## 一次完整的调用长什么样
 
@@ -184,7 +184,7 @@ sequenceDiagram
 }
 ```
 
-`_meta` 里那几个字段是 2026-07-28 版新加的：**每个请求都自带协议版本和客户端能力**，这就是"无状态"的含义。第一篇会详细解释。
+`_meta` 里那几个字段是 2026-07-28 版新加的：**每个请求都自带协议版本和客户端能力**，这就是"无状态"的含义。[（一）架构与基础协议]({{< relref "mcp-01-architecture" >}})会详细解释。
 
 ## 版本演进
 

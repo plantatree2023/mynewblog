@@ -18,7 +18,7 @@ MCP server 通过三种原语向 AI 应用提供能力：Tools、Resources、Pro
 
 <!--more-->
 
-系列目录见 [总览]({{< relref "mcp-00-overview" >}})。本文基于 2026-07-28 版规范。为了简洁，下面的请求示例都省略了每个请求必带的 `_meta` 字段（见[第一篇]({{< relref "mcp-01-architecture" >}})）。
+系列目录见 [总览]({{< relref "mcp-00-overview" >}})。本文基于 2026-07-28 版规范。为了简洁，下面的请求示例都省略了每个请求必带的 `_meta` 字段（见[（一）架构与基础协议]({{< relref "mcp-01-architecture" >}})）。
 
 ## 三种原语的区别：谁说了算
 
@@ -353,7 +353,7 @@ MCP server 通过三种原语向 AI 应用提供能力：Tools、Resources、Pro
 
 ### 订阅资源变化
 
-客户端在 `subscriptions/listen` 里列出要关注的 URI，资源变化时 server 推送 `notifications/resources/updated`，客户端再去重新读取。订阅机制第四篇细讲。
+客户端在 `subscriptions/listen` 里列出要关注的 URI，资源变化时 server 推送 `notifications/resources/updated`，客户端再去重新读取。订阅机制[（四）交互模式]({{< relref "mcp-04-interaction-patterns" >}})细讲。
 
 ### URI 方案
 

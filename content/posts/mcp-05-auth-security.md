@@ -215,7 +215,7 @@ server 应该在一次挑战里列出当前操作需要的**全部** scope，别
 
 ## 授权扩展
 
-核心规范覆盖的是"用户交互式授权"。还有两种场景由官方扩展覆盖（第六篇会提到）：
+核心规范覆盖的是"用户交互式授权"。还有两种场景由官方扩展覆盖（[（六）扩展机制]({{< relref "mcp-06-extensions" >}})会提到）：
 
 - **OAuth Client Credentials**：机器对机器，没有用户参与，比如后台服务、CI 流水线。
 - **Enterprise-Managed Authorization**：企业通过统一的身份提供商集中管理员工对各个 MCP server 的访问，不用每个员工逐个授权。
@@ -234,7 +234,7 @@ MCP 官方有一份 [Security Best Practices](https://modelcontextprotocol.io/do
 - 审计混乱：下游日志里看不出请求实际来自哪个 MCP server。
 - 一个服务被攻破后，token 可以被拿去访问其他服务。
 
-规范**明确禁止**：MCP server 不能接受任何不是签发给它自己的 token。MCP server 需要访问下游 API 时，应该自己作为 OAuth 客户端去拿下游的 token（可以用第四篇讲的 URL 模式征询让用户授权）。
+规范**明确禁止**：MCP server 不能接受任何不是签发给它自己的 token。MCP server 需要访问下游 API 时，应该自己作为 OAuth 客户端去拿下游的 token（可以用[（四）交互模式]({{< relref "mcp-04-interaction-patterns" >}})讲的 URL 模式征询让用户授权）。
 
 ### 混淆代理（Confused Deputy）
 

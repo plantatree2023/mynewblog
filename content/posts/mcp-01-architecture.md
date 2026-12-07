@@ -188,7 +188,7 @@ sequenceDiagram
 
 除了上面那几个 `io.modelcontextprotocol/*` 键，规范还保留了：
 
-- `progressToken`：请求进度通知（第四篇讲）。
+- `progressToken`：请求进度通知（[（四）交互模式]({{< relref "mcp-04-interaction-patterns" >}})讲）。
 - `io.modelcontextprotocol/subscriptionId`：标识通知属于哪个订阅。
 - `traceparent`、`tracestate`、`baggage`：OpenTelemetry 链路追踪上下文，格式遵循 W3C Trace Context。这是唯一不带前缀的例外，为了和现有 OpenTelemetry 实现兼容。
 
@@ -221,7 +221,7 @@ MCP 用"能力"来表达双方支持哪些可选功能。
 - 服务端实现了哪个功能，就必须在能力里声明。
 - 服务端**不能**依赖客户端没声明的能力。如果处理一个请求必须用到客户端没声明的能力（比如需要征询用户但客户端没声明 `elicitation`），服务端必须返回 `MissingRequiredClientCapability` 错误（`-32021`），并在 `data.requiredCapabilities` 里列出缺少的能力。
 
-`extensions` 字段用来协商可选扩展，第六篇会讲。
+`extensions` 字段用来协商可选扩展，[（六）扩展机制]({{< relref "mcp-06-extensions" >}})会讲。
 
 ## server/discover：发现服务端
 
@@ -265,7 +265,7 @@ MCP 用"能力"来表达双方支持哪些可选功能。
 - `supportedVersions`：服务端支持的协议版本列表。
 - `capabilities`：服务端能力。
 - `instructions`：可选，给大模型看的自然语言说明，告诉模型怎么用好这个 server。Host 通常会把它放进系统提示。
-- `ttlMs`、`cacheScope`：缓存提示（第三篇讲缓存）。
+- `ttlMs`、`cacheScope`：缓存提示（[（三）服务端原语]({{< relref "mcp-03-server-primitives" >}})讲缓存）。
 
 注意，调用 `server/discover` 是**可选的**。客户端完全可以直接发 `tools/list`，如果版本不对再处理错误。它主要用于两个场景：一是想一次拿到服务端的身份和能力用来展示；二是在 stdio 上探测对方是新版还是旧版（见下文）。
 
@@ -343,7 +343,7 @@ JSON-RPC 把 `-32000` 到 `-32099` 留给实现自定义。MCP 2026-07-28 版把
 
 | 错误码 | 名字 | 场景 |
 | - | - | - |
-| `-32020` | `HeaderMismatch` | HTTP 头和请求体里的值不一致（第二篇讲） |
+| `-32020` | `HeaderMismatch` | HTTP 头和请求体里的值不一致（[（二）传输层]({{< relref "mcp-02-transports" >}})讲） |
 | `-32021` | `MissingRequiredClientCapability` | 处理请求需要客户端没声明的能力 |
 | `-32022` | `UnsupportedProtocolVersion` | 不支持请求的协议版本 |
 
@@ -351,7 +351,7 @@ JSON-RPC 把 `-32000` 到 `-32099` 留给实现自定义。MCP 2026-07-28 版把
 
 自定义的业务错误码建议放在 JSON-RPC 保留区间（`-32768` 到 `-32000`）**之外**。
 
-还要区分**协议错误**和**工具执行错误**。工具执行失败（比如 API 调用失败、参数值不合法）不应该返回 JSON-RPC error，而是返回一个正常的结果，带上 `isError: true`，这样模型能看到错误信息并自我修正。这一点在第三篇讲 Tools 时细说。
+还要区分**协议错误**和**工具执行错误**。工具执行失败（比如 API 调用失败、参数值不合法）不应该返回 JSON-RPC error，而是返回一个正常的结果，带上 `isError: true`，这样模型能看到错误信息并自我修正。这一点在[（三）服务端原语]({{< relref "mcp-03-server-primitives" >}})讲 Tools 时细说。
 
 ## JSON Schema
 

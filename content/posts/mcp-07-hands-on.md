@@ -125,7 +125,7 @@ if __name__ == "__main__":
 - **`@mcp.tool()`**：把函数注册成工具。SDK 根据**类型注解**生成 `inputSchema`，根据**返回类型**生成 `outputSchema`，根据 **docstring** 生成 `description`。所以 docstring 不是写给人看的注释，是写给模型看的工具说明，要认真写。
 - **返回 Pydantic 模型**：`add_note` 返回 `AddNoteResult`，SDK 会同时生成 `structuredContent` 和一份 JSON 文本放进 `content`，正好符合规范"结构化内容也要附一份文本"的建议。
 - **`ToolError`**：抛出它会变成 `isError: true` 的工具执行错误，而不是 JSON-RPC 协议错误，模型能看到错误信息并自我修正。
-- **`Resolve` + `Elicit`**：`clear_notes` 的 `answer` 参数不由模型填写，而是由 `ask_confirm` 向用户征询得到。SDK 会自动把它变成第四篇讲的 MRTR 交互。
+- **`Resolve` + `Elicit`**：`clear_notes` 的 `answer` 参数不由模型填写，而是由 `ask_confirm` 向用户征询得到。SDK 会自动把它变成[（四）交互模式]({{< relref "mcp-04-interaction-patterns" >}})讲的 MRTR 交互。
 - **`@mcp.resource("notes://{book}")`**：URI 里有 `{book}`，所以它是一个**资源模板**。`ResourceNotFoundError` 会变成规范要求的 `-32602` 错误。
 - **`@mcp.prompt()`**：注册提示模板，函数返回的字符串会变成一条 `user` 消息。
 - **`logging`**：stdio server 绝不能往 stdout 打印东西。`logging` 默认写 stderr，是安全的。
@@ -355,11 +355,11 @@ SDK 根据注册的内容自动声明了三种能力。缓存提示默认是 `tt
 }
 ```
 
-这和[第一篇]({{< relref "mcp-01-architecture" >}})讲的兼容规则一致：双代 server 根据客户端怎么"开场"来决定用哪一代协议。
+这和[（一）架构与基础协议]({{< relref "mcp-01-architecture" >}})讲的兼容规则一致：双代 server 根据客户端怎么"开场"来决定用哪一代协议。
 
 ### MRTR：需要确认的删除
 
-`clear_notes` 的完整交互已经在[第四篇]({{< relref "mcp-04-interaction-patterns" >}})里展示过了：没声明 `elicitation` 能力时得到 `-32021`；声明了就得到 `resultType: "input_required"` 和一段加密的 `requestState`；带着答案和 `requestState` 用新 id 重试，才得到最终结果。这里不再重复。值得注意的是 server 代码里完全看不到这些细节，SDK 全部处理好了。
+`clear_notes` 的完整交互已经在[（四）交互模式]({{< relref "mcp-04-interaction-patterns" >}})里展示过了：没声明 `elicitation` 能力时得到 `-32021`；声明了就得到 `resultType: "input_required"` 和一段加密的 `requestState`；带着答案和 `requestState` 用新 id 重试，才得到最终结果。这里不再重复。值得注意的是 server 代码里完全看不到这些细节，SDK 全部处理好了。
 
 ## 用 MCP Inspector 调试
 
@@ -417,7 +417,7 @@ Claude Desktop 则是在配置文件 `claude_desktop_config.json` 的 `mcpServer
 mcp.run(transport="streamable-http")
 ```
 
-默认监听 `http://127.0.0.1:8000/mcp`（只绑 localhost，符合第二篇的安全建议）。用 curl 直接调用：
+默认监听 `http://127.0.0.1:8000/mcp`（只绑 localhost，符合[（二）传输层]({{< relref "mcp-02-transports" >}})的安全建议）。用 curl 直接调用：
 
 ```bash
 curl -s http://127.0.0.1:8000/mcp \
@@ -431,7 +431,7 @@ curl -s http://127.0.0.1:8000/mcp \
 
 返回 `200` 和一个 JSON 结果。把 `Mcp-Name` 改成别的值，会得到 `400` 和 `-32020 HeaderMismatch`。注意这里**没有任何会话 ID**，每个请求都是独立的。
 
-真要部署到公网，还需要加上[第五篇]({{< relref "mcp-05-auth-security" >}})讲的 OAuth 授权，SDK 的 `MCPServer` 也提供了相应的 `auth` 配置。
+真要部署到公网，还需要加上[（五）授权与安全]({{< relref "mcp-05-auth-security" >}})讲的 OAuth 授权，SDK 的 `MCPServer` 也提供了相应的 `auth` 配置。
 
 ## 写好一个 MCP server 的几条经验
 

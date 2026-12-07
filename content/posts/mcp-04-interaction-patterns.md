@@ -158,7 +158,7 @@ sequenceDiagram
 
 ## 实际跑一遍
 
-我用官方 Python SDK（`mcp` 2.3.0）写了一个需要确认的删除工具（完整代码见[第七篇]({{< relref "mcp-07-hands-on" >}})）：
+我用官方 Python SDK（`mcp` 2.3.0）写了一个需要确认的删除工具（完整代码见[（七）动手实践]({{< relref "mcp-07-hands-on" >}})）：
 
 ```python
 class Confirm(BaseModel):
@@ -283,7 +283,7 @@ MRTR 是"怎么要"的机制，Elicitation 是"要什么"。它是当前规范�
 2025-11-25 版的 URL 模式有一个 `elicitationId` 字段和 `notifications/elicitation/complete` 通知，服务端用它告诉客户端"用户已经完成了"。2026-07-28 版把这两个都删了，因为在 MRTR 下客户端重试一次就知道结果，不再需要服务端主动通知。
 {{< /admonition >}}
 
-URL 模式的一个典型用途是：MCP server 需要代表用户访问第三方服务（比如 GitHub），于是让用户通过浏览器完成 GitHub 的 OAuth 授权，token 保存在 MCP server 那边，**不经过 MCP 客户端**。注意这和"客户端访问 MCP server 本身的授权"是两回事，后者见[第五篇]({{< relref "mcp-05-auth-security" >}})。
+URL 模式的一个典型用途是：MCP server 需要代表用户访问第三方服务（比如 GitHub），于是让用户通过浏览器完成 GitHub 的 OAuth 授权，token 保存在 MCP server 那边，**不经过 MCP 客户端**。注意这和"客户端访问 MCP server 本身的授权"是两回事，后者见[（五）授权与安全]({{< relref "mcp-05-auth-security" >}})。
 
 ### 三种响应动作
 
